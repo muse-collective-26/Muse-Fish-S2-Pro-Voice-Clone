@@ -1,8 +1,3 @@
-// [2026-11-16] Muse Fish S2 Prompter: shows the tagged script (and a short report) on the node after it runs, so you
-// can read it before Fish speaks it. Not saved in the workflow.
-// [2026-11-16] + a model list (Andy: "a selection of models for each provider, including the ones on your system"):
-// "↻ Models" asks the chosen provider which models it has; picking one fills 'model'. It lives inside the node's own
-// display box, so the node's saved settings keep their order (old workflows load the same).
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
@@ -20,7 +15,6 @@ app.registerExtension({
       box.style.cssText = "display:flex;flex-direction:column;gap:4px;width:100%;height:100%;box-sizing:border-box;";
       for (const ev of ["keydown", "wheel", "pointerdown"]) box.addEventListener(ev, (e) => e.stopPropagation());
 
-      // ---- the model list
       const row = document.createElement("div");
       row.style.cssText = "display:flex;gap:6px;align-items:center;";
       const btn = document.createElement("button");
@@ -61,13 +55,12 @@ app.registerExtension({
         node.setDirtyCanvas?.(true, true);
       });
       const pw = W(node, "provider");
-      if (pw) {   // a new provider: its own list (the old model name belongs to the old provider)
+      if (pw) {
         const cb = pw.callback;
         pw.callback = (...a) => { const out = cb?.apply(pw, a); const m = W(node, "model"); if (m) m.value = ""; load(false); return out; };
       }
-      setTimeout(() => load(true), 400);   // fill the list quietly once the node is loaded
+      setTimeout(() => load(true), 400);
 
-      // ---- the result
       const report = document.createElement("div");
       report.style.cssText = "font:12px sans-serif;color:#fbbf24;min-height:15px;margin-top:4px;";
       report.textContent = "The tagged script shows here after a run.";

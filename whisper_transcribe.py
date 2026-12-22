@@ -1,13 +1,3 @@
-"""[2026-11-16] Muse Whisper Transcribe - what is said in an audio clip, as text (for Fish S2's reference_text).
-
-Some transcribe nodes now fail with "Input type (float) and bias type (Half) should be the same": they load Whisper in
-half precision but feed the audio in as full precision (newer transformers refuses that). Here the model and the audio
-always use the same type.
-
-Model: openai/whisper-large-v3 from Hugging Face (the same one the VRGDG node uses, so most people already have it;
-otherwise it downloads once, about 3 GB). The model is freed after each run by default, so Fish has the graphics card.
-Own code; uses transformers and torchaudio, which ComfyUI already has.
-"""
 import gc
 import logging
 
@@ -29,7 +19,7 @@ def _load(name, dev, dtype):
     proc = WhisperProcessor.from_pretrained(name)
     try:
         model = WhisperForConditionalGeneration.from_pretrained(name, dtype=dtype)
-    except TypeError:   # older transformers
+    except TypeError:
         model = WhisperForConditionalGeneration.from_pretrained(name, torch_dtype=dtype)
     model = model.to(dev).eval()
     _CACHE[key] = (proc, model)
@@ -44,7 +34,6 @@ def _free():
 
 
 def transcribe(audio, model_name=MODELS[0], language="english"):
-    """AUDIO {waveform [B, C, N], sample_rate} -> the words, in 30 s windows."""
     import torchaudio
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.float16 if dev == "cuda" else torch.float32
@@ -57,9 +46,9 @@ def transcribe(audio, model_name=MODELS[0], language="english"):
     step = 30 * 16000
     for i in range(0, wav.shape[-1], step):
         chunk = wav[i:i + step]
-        if chunk.shape[-1] < 1600:   # under 0.1 s: nothing to hear
+        if chunk.shape[-1] < 1600:
             continue
-        feats = proc(chunk.numpy(), sampling_rate=16000, return_tensors="pt").input_features.to(dev, dtype)   # the fix
+        feats = proc(chunk.numpy(), sampling_rate=16000, return_tensors="pt").input_features.to(dev, dtype)
         kw = {"task": "transcribe"} if language == "auto" else {"language": language, "task": "transcribe"}
         with torch.inference_mode():
             ids = model.generate(feats, **kw)

@@ -1,15 +1,3 @@
-"""[2026-11-16] Muse Fish S2 Prompter - free community node by Muse Collective.
-
-Turns plain text into a Fish Audio S2 Pro script: the emotion / delivery tags in square brackets, placed right before
-the words they change ([excited], [with gentle warmth], [pause], [emphasis]...). Your words are kept exactly; only the
-tags are added. Or, with "Write it for me", it writes a short script from your idea.
-
-Uses a language model you choose - the same kinds as Muse Director's Analyze: Ollama or LM Studio on your own machine,
-ChatGPT (OPENAI_API_KEY), Gemini (GEMINI_API_KEY) or any OpenAI-compatible server. Keys are read from the ComfyUI
-environment only - never typed into the node or saved in the workflow.
-
-Own code. Standard library only (no extra installs).
-"""
 import json
 import logging
 import os
@@ -63,7 +51,6 @@ WRITE_PROMPT = (
 
 
 def clean(text):
-    """The script only: no thinking, code fences, lead-in or wrapping quotes. Paragraph breaks are kept."""
     t = str(text or "").strip()
     if "</think>" in t:
         t = t.split("</think>", 1)[1].strip()
@@ -80,7 +67,6 @@ def clean(text):
 
 
 def words_only(text):
-    """The spoken words without tags, for the 'did it keep my words?' check."""
     return re.sub(r"\s+", " ", re.sub(r"\[[^\]]*\]", " ", str(text or ""))).strip().lower()
 
 
@@ -90,7 +76,7 @@ def _post(url, payload, headers=None, timeout=300):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:   # the body is not shown (it can echo things back)
+    except urllib.error.HTTPError as e:
         raise RuntimeError(f"The model server answered HTTP {e.code}. Check the model name, the key and that the server is running.") from None
     except urllib.error.URLError as e:
         raise RuntimeError(f"Couldn't reach the model server at {url.split('/v1')[0].split('/api/')[0]} ({e.reason}). "
@@ -98,12 +84,11 @@ def _post(url, payload, headers=None, timeout=300):
 
 
 def ask(provider, model, system, user, base_url=""):
-    """-> the model's reply text."""
     p = PROVIDERS.get(provider) or PROVIDERS["Ollama (local)"]
     model = (model or "").strip() or p["model"]
     if not model:
         raise ValueError(f"Type the model name for {provider} (e.g. the name of the model you loaded).")
-    if p["kind"] == "openai":   # the OpenAI key only ever goes to OpenAI
+    if p["kind"] == "openai":
         key = os.environ.get(p["key"], "").strip()
         if not key:
             raise RuntimeError("ChatGPT needs OPENAI_API_KEY set in the ComfyUI environment (then restart ComfyUI).")
@@ -146,16 +131,13 @@ def _get(url, headers=None, timeout=20):
 
 
 def list_models(provider, base_url=""):
-    """[2026-11-16] Andy: "a selection of models for each provider, including the ones on your system" (like Muse
-    Director 2.1's Refresh models). Asks the provider which models it has. -> sorted list of model names."""
     p = PROVIDERS.get(provider) or PROVIDERS["Ollama (local)"]
-    if p["kind"] == "openai":   # the OpenAI key only ever goes to OpenAI
+    if p["kind"] == "openai":
         key = os.environ.get(p["key"], "").strip()
         if not key:
             raise RuntimeError("Set OPENAI_API_KEY in the ComfyUI environment (then restart ComfyUI) to list ChatGPT models.")
         d = _get(f"{p['url']}/models", {"Authorization": f"Bearer {key}"})
         names = [m.get("id", "") for m in d.get("data") or []]
-        # chat models only (not image, audio, embedding or moderation models)
         names = [n for n in names if re.match(r"^(gpt-|o\d|chatgpt-)", n)
                  and not re.search(r"image|audio|realtime|transcribe|tts|search|embedding|moderation|instruct", n)]
         return sorted(set(names), reverse=True)
@@ -201,7 +183,7 @@ def _register_routes():
             body = await request.json()
             models = await asyncio.to_thread(list_models, str(body.get("provider") or ""), str(body.get("base_url") or ""))
             return web.json_response({"models": models})
-        except Exception as e:   # the message only (never a key or a server body)
+        except Exception as e:
             return web.json_response({"error": str(e)}, status=400)
 
 
